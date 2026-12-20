@@ -30,7 +30,7 @@ class _InterviewContentScreenState extends State<InterviewContentScreen> {
     'Aptitude Practice': [
       {'title':'Percentage','detail':'Q: A value increases from 80 to 100. Find the percentage increase. Answer: (20/80) × 100 = 25%.','priority':'High'},
       {'title':'Time and Work','detail':'Q: A finishes a task in 10 days and B in 15 days. Together: 1/10 + 1/15 = 1/6, so 6 days.','priority':'High'},
-      {'title':'Ratio','detail':'Q: Divide ಿಟ್ಟ 600 in ratio 2:3. Total parts = 5; shares = 240 and 360.','priority':'Medium'},
+      {'title':'Ratio','detail':'Q: Divide 600 in ratio 2:3. Total parts = 5; shares = 240 and 360.','priority':'Medium'},
       {'title':'Number series','detail':'Q: 2, 6, 12, 20, 30, ? Differences are 4, 6, 8, 10; next difference 12. Answer: 42.','priority':'High'},
       {'title':'Probability','detail':'Q: Probability of getting an even number on a fair die = 3/6 = 1/2.','priority':'Medium'},
       {'title':'Verbal ability','detail':'Practise reading comprehension, sentence correction, vocabulary, para jumbles and basic grammar daily.','priority':'Medium'},
