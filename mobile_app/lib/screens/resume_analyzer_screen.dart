@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 
 import 'package:file_picker/file_picker.dart';
@@ -15,39 +14,77 @@ class ResumeAnalyzerScreen extends StatefulWidget {
 class _ResumeAnalyzerScreenState extends State<ResumeAnalyzerScreen> {
   PlatformFile? selectedFile;
   List<int>? selectedFileBytes;
+
   final TextEditingController jobDescriptionController =
       TextEditingController();
 
   bool isLoading = false;
   String? analysisResult;
 
-  Future<void> pickResume() async {
-    try {
-      final file = await FilePicker.pickFile(
-        type: FileType.custom,
-        allowedExtensions: ['pdf'],
-      );
+Future<void> pickResume() async {
+  try {
+    final file = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: ['pdf'],
+    );
 
-      if (file == null) return;
+    if (file == null) return;
 
-      final bytes = await file.readAsBytes();
+    final bytes = await file.readAsBytes();
 
-      if (!mounted) return;
-
-      setState(() {
-        selectedFile = file;
-        selectedFileBytes = bytes;
-        analysisResult = null;
-      });
-    } catch (error) {
-      if (!mounted) return;
-      showMessage('Unable to select the file. Please try again.');
+    if (bytes.isEmpty) {
+      showMessage('Unable to read the selected PDF.');
+      return;
     }
+
+    if (!mounted) return;
+
+    setState(() {
+      selectedFile = file;
+      selectedFileBytes = bytes;
+      analysisResult = null;
+    });
+
+    showMessage('Resume uploaded successfully!', success: true);
+  } catch (error) {
+    if (!mounted) return;
+    showMessage('Unable to select the file. Please try again.');
+  }
+}
+
+  void deleteResume() {
+    if (isLoading) return;
+
+    setState(() {
+      selectedFile = null;
+      selectedFileBytes = null;
+      analysisResult = null;
+    });
+
+    showMessage('Resume deleted successfully.');
   }
 
-  void showMessage(String message) {
+  void showMessage(String message, {bool success = false}) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
+      SnackBar(
+        content: Row(
+          children: [
+            Icon(
+              success ? Icons.check_circle : Icons.info_outline,
+              color: Colors.white,
+            ),
+            const SizedBox(width: 10),
+            Expanded(child: Text(message)),
+          ],
+        ),
+        backgroundColor: success
+            ? const Color(0xFF27865A)
+            : const Color(0xFF49316F),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 3),
+      ),
     );
   }
 
@@ -81,15 +118,13 @@ class _ResumeAnalyzerScreenState extends State<ResumeAnalyzerScreen> {
         ),
       );
 
-      request.fields['job_description'] =
-          jobDescriptionController.text.trim();
+      request.fields['job_description'] = jobDescriptionController.text.trim();
 
       final streamedResponse = await request.send().timeout(
         const Duration(seconds: 120),
       );
 
       final response = await http.Response.fromStream(streamedResponse);
-
       final responseData = jsonDecode(response.body);
 
       if (response.statusCode == 200) {
@@ -101,11 +136,9 @@ class _ResumeAnalyzerScreenState extends State<ResumeAnalyzerScreen> {
               'No analysis was returned.';
         });
 
-        showMessage('Resume analysis completed!');
+        showMessage('Resume analysis completed!', success: true);
       } else {
-        throw Exception(
-          responseData['detail'] ?? 'Resume analysis failed.',
-        );
+        throw Exception(responseData['detail'] ?? 'Resume analysis failed.');
       }
     } catch (error) {
       if (!mounted) return;
@@ -139,9 +172,7 @@ class _ResumeAnalyzerScreenState extends State<ResumeAnalyzerScreen> {
             fontWeight: FontWeight.bold,
           ),
         ),
-        iconTheme: const IconThemeData(
-          color: Color(0xFF7651B5),
-        ),
+        iconTheme: const IconThemeData(color: Color(0xFF7651B5)),
       ),
       body: Center(
         child: ConstrainedBox(
@@ -156,10 +187,7 @@ class _ResumeAnalyzerScreenState extends State<ResumeAnalyzerScreen> {
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [
-                        Color(0xFF8060C5),
-                        Color(0xFFB29AE9),
-                      ],
+                      colors: [Color(0xFF8060C5), Color(0xFFB29AE9)],
                     ),
                     borderRadius: BorderRadius.circular(22),
                   ),
@@ -204,10 +232,7 @@ class _ResumeAnalyzerScreenState extends State<ResumeAnalyzerScreen> {
                 const SizedBox(height: 8),
                 const Text(
                   'Select your resume in PDF format.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.black54,
-                  ),
+                  style: TextStyle(fontSize: 13, color: Colors.black54),
                 ),
                 const SizedBox(height: 17),
                 GestureDetector(
@@ -234,9 +259,11 @@ class _ResumeAnalyzerScreenState extends State<ResumeAnalyzerScreen> {
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(17),
                           ),
-                          child: const Icon(
-                            Icons.cloud_upload_rounded,
-                            color: Color(0xFF7952BB),
+                          child: Icon(
+                            selectedFile == null
+                                ? Icons.cloud_upload_rounded
+                                : Icons.picture_as_pdf_rounded,
+                            color: const Color(0xFF7952BB),
                             size: 35,
                           ),
                         ),
@@ -244,7 +271,7 @@ class _ResumeAnalyzerScreenState extends State<ResumeAnalyzerScreen> {
                         Text(
                           selectedFile == null
                               ? 'Choose your resume'
-                              : 'Resume selected',
+                              : 'Resume selected successfully',
                           style: const TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.bold,
@@ -253,8 +280,7 @@ class _ResumeAnalyzerScreenState extends State<ResumeAnalyzerScreen> {
                         ),
                         const SizedBox(height: 7),
                         Text(
-                          selectedFile?.name ??
-                              'Tap here to upload a PDF file',
+                          selectedFile?.name ?? 'Tap here to upload a PDF file',
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             fontSize: 12,
@@ -274,6 +300,72 @@ class _ResumeAnalyzerScreenState extends State<ResumeAnalyzerScreen> {
                     ),
                   ),
                 ),
+                if (selectedFile != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE7F6ED),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(
+                          Icons.check_circle,
+                          color: Color(0xFF27865A),
+                          size: 20,
+                        ),
+                        SizedBox(width: 9),
+                        Expanded(
+                          child: Text(
+                            'Resume uploaded successfully!',
+                            style: TextStyle(
+                              color: Color(0xFF237449),
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: isLoading ? null : pickResume,
+                          icon: const Icon(Icons.edit_outlined),
+                          label: const Text('Change Resume'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF7651B5),
+                            side: const BorderSide(color: Color(0xFF7651B5)),
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: isLoading ? null : deleteResume,
+                          icon: const Icon(Icons.delete_outline),
+                          label: const Text('Delete Resume'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.red.shade700,
+                            side: BorderSide(color: Colors.red.shade300),
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 25),
                 const Text(
                   'Job Description',
@@ -286,10 +378,7 @@ class _ResumeAnalyzerScreenState extends State<ResumeAnalyzerScreen> {
                 const SizedBox(height: 8),
                 const Text(
                   'Paste the job description you want your resume to be evaluated against.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.black54,
-                  ),
+                  style: TextStyle(fontSize: 13, color: Colors.black54),
                 ),
                 const SizedBox(height: 14),
                 TextField(
@@ -302,15 +391,11 @@ class _ResumeAnalyzerScreenState extends State<ResumeAnalyzerScreen> {
                     contentPadding: const EdgeInsets.all(16),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(15),
-                      borderSide: const BorderSide(
-                        color: Color(0xFFD8C9F1),
-                      ),
+                      borderSide: const BorderSide(color: Color(0xFFD8C9F1)),
                     ),
                     enabledBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(15),
-                      borderSide: const BorderSide(
-                        color: Color(0xFFD8C9F1),
-                      ),
+                      borderSide: const BorderSide(color: Color(0xFFD8C9F1)),
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(15),
@@ -361,19 +446,14 @@ class _ResumeAnalyzerScreenState extends State<ResumeAnalyzerScreen> {
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: const Color(0xFFD8C9F1),
-                      ),
+                      border: Border.all(color: const Color(0xFFD8C9F1)),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Row(
                           children: [
-                            Icon(
-                              Icons.auto_awesome,
-                              color: Color(0xFF7651B5),
-                            ),
+                            Icon(Icons.auto_awesome, color: Color(0xFF7651B5)),
                             SizedBox(width: 9),
                             Expanded(
                               child: Text(
@@ -452,10 +532,7 @@ class _BenefitRow extends StatelessWidget {
   final IconData icon;
   final String text;
 
-  const _BenefitRow({
-    required this.icon,
-    required this.text,
-  });
+  const _BenefitRow({required this.icon, required this.text});
 
   @override
   Widget build(BuildContext context) {
@@ -463,19 +540,12 @@ class _BenefitRow extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 11),
       child: Row(
         children: [
-          Icon(
-            icon,
-            color: const Color(0xFF7651B5),
-            size: 19,
-          ),
+          Icon(icon, color: const Color(0xFF7651B5), size: 19),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
-                color: Color(0xFF65577B),
-                fontSize: 12,
-              ),
+              style: const TextStyle(color: Color(0xFF65577B), fontSize: 12),
             ),
           ),
         ],
