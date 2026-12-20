@@ -1,11 +1,10 @@
-
+from pydantic import BaseModel
 from io import BytesIO
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from pypdf import PdfReader
 
-from gemini_service import analyze_resume
-
+from gemini_service import analyze_resume, generate_interview_questions, evaluate_interview_answers
 app = FastAPI(
     title="PrepMate AI",
     description="AI-powered Resume Analysis and Interview Preparation Platform",
@@ -85,7 +84,6 @@ async def resume_analysis(
 
     try:
         resume_text, total_pages = extract_pdf_text(content)
-
         analysis = analyze_resume(resume_text, job_description)
 
         return {
@@ -98,4 +96,85 @@ async def resume_analysis(
         raise HTTPException(status_code=400, detail=str(error))
 
     except Exception as error:
-        raise HTTPException(status_code=500, detail=f"Resume analysis failed: {str(error)}")
+        raise HTTPException(
+            status_code=500,
+            detail=f"Resume analysis failed: {str(error)}"
+        )
+
+
+class InterviewRequest(BaseModel):
+    role: str
+    experience: str
+    interview_type: str
+
+
+@app.post("/interview/generate")
+async def generate_interview(request: InterviewRequest):
+    if not request.role.strip():
+        raise HTTPException(status_code=400, detail="Job role is required.")
+
+    try:
+        questions = generate_interview_questions(
+            request.role,
+            request.experience,
+            request.interview_type
+        )
+
+        return {
+            "role": request.role,
+            "experience": request.experience,
+            "interview_type": request.interview_type,
+            "questions": questions
+        }
+
+    except ValueError as error:
+        raise HTTPException(status_code=500, detail=str(error))
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Interview generation failed: {str(error)}"
+        )
+
+class InterviewAnswer(BaseModel):
+    question: str
+    category: str
+    answer: str
+
+
+class InterviewEvaluationRequest(BaseModel):
+    role: str
+    experience: str
+    interview_type: str
+    answers: list[InterviewAnswer]
+
+
+@app.post("/interview/evaluate")
+async def evaluate_interview(request: InterviewEvaluationRequest):
+    if not request.role.strip():
+        raise HTTPException(status_code=400, detail="Job role is required.")
+
+    if not request.answers:
+        raise HTTPException(status_code=400, detail="Interview answers are required.")
+
+    if any(not answer.answer.strip() for answer in request.answers):
+        raise HTTPException(status_code=400, detail="All interview questions must be answered.")
+
+    try:
+        evaluation = evaluate_interview_answers(
+            request.role,
+            request.experience,
+            request.interview_type,
+            [answer.model_dump() for answer in request.answers]
+        )
+
+        return evaluation
+
+    except ValueError as error:
+        raise HTTPException(status_code=500, detail=str(error))
+
+    except Exception as error:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Interview evaluation failed: {str(error)}"
+        )

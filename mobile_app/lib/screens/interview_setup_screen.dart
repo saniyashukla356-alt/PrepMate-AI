@@ -1,6 +1,11 @@
+
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'interview_screen.dart';
+
 class InterviewSetupScreen extends StatefulWidget {
-   const InterviewSetupScreen({super.key});
+  const InterviewSetupScreen({super.key});
 
   @override
   State<InterviewSetupScreen> createState() => _InterviewSetupScreenState();
@@ -13,6 +18,7 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
   String? selectedRole;
   String selectedExperience = 'Fresher';
   String selectedType = 'Mixed';
+  bool isLoading = false;
 
   final List<String> roles = [
     'Software Developer',
@@ -25,63 +31,63 @@ class _InterviewSetupScreenState extends State<InterviewSetupScreen> {
     'AI/ML Engineer',
   ];
 
-Widget buildDropdown({
-  required String label,
-  required String? value,
-  required List<String> items,
-  required ValueChanged<String?> onChanged,
-}) {
-  return Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        label,
-        style: TextStyle(
-          color: textColor,
-          fontWeight: FontWeight.w600,
-          fontSize: 13,
-        ),
-      ),
-      const SizedBox(height: 9),
-      DropdownButtonFormField<String>(
-        value: value,
-        isExpanded: true,
-        decoration: InputDecoration(
-          filled: true,
-          fillColor: const Color(0xFFF8F5FD),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 15,
-          ),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(13),
-            borderSide: const BorderSide(color: Color(0xFFE8DFF5)),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(13),
-            borderSide: const BorderSide(color: Color(0xFFE8DFF5)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(13),
-            borderSide: BorderSide(color: primary, width: 1.5),
+  Widget buildDropdown({
+    required String label,
+    required String? value,
+    required List<String> items,
+    required ValueChanged<String?> onChanged,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: textColor,
+            fontWeight: FontWeight.w600,
+            fontSize: 13,
           ),
         ),
-        hint: const Text('Select an option'),
-        items: items
-            .map(
-              (item) => DropdownMenuItem<String>(
-                value: item,
-                child: Text(item, style: const TextStyle(fontSize: 13)),
-              ),
-            )
-            .toList(),
-        onChanged: onChanged,
-      ),
-    ],
-  );
-}
+        const SizedBox(height: 9),
+        DropdownButtonFormField<String>(
+          value: value,
+          isExpanded: true,
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: const Color(0xFFF8F5FD),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 15,
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(13),
+              borderSide: const BorderSide(color: Color(0xFFE8DFF5)),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(13),
+              borderSide: const BorderSide(color: Color(0xFFE8DFF5)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(13),
+              borderSide: BorderSide(color: primary, width: 1.5),
+            ),
+          ),
+          hint: const Text('Select an option'),
+          items: items
+              .map(
+                (item) => DropdownMenuItem<String>(
+                  value: item,
+                  child: Text(item, style: const TextStyle(fontSize: 13)),
+                ),
+              )
+              .toList(),
+          onChanged: onChanged,
+        ),
+      ],
+    );
+  }
 
-  void startInterview() {
+  Future<void> startInterview() async {
     if (selectedRole == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Please select a job role first.')),
@@ -89,11 +95,66 @@ Widget buildDropdown({
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Setup saved. Next, we will connect AI questions.'),
-      ),
-    );
+    setState(() {
+      isLoading = true;
+    });
+
+    try {
+      final response = await http
+          .post(
+            Uri.parse('http://127.0.0.1:8000/interview/generate'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'role': selectedRole,
+              'experience': selectedExperience,
+              'interview_type': selectedType,
+            }),
+          )
+          .timeout(const Duration(seconds: 90));
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        final List<dynamic> questions = data['questions'];
+
+        if (!mounted) return;
+
+        if (questions.isEmpty) {
+          throw Exception('No interview questions were generated.');
+        }
+
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => InterviewScreen(
+              role: selectedRole!,
+              experience: selectedExperience,
+              interviewType: selectedType,
+              questions: questions,
+            ),
+          ),
+        );
+      } else {
+        final errorData = jsonDecode(response.body);
+        throw Exception(
+          errorData['detail']?.toString() ?? 'Failed to generate questions.',
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error: $error'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
+    }
   }
 
   @override
@@ -232,11 +293,13 @@ Widget buildDropdown({
                         return ChoiceChip(
                           label: Text(type),
                           selected: isSelected,
-                          onSelected: (_) {
-                            setState(() {
-                              selectedType = type;
-                            });
-                          },
+                          onSelected: isLoading
+                              ? null
+                              : (_) {
+                                  setState(() {
+                                    selectedType = type;
+                                  });
+                                },
                           selectedColor: const Color(0xFFE7DCFA),
                           backgroundColor: Colors.white,
                           labelStyle: TextStyle(
@@ -256,11 +319,20 @@ Widget buildDropdown({
                       width: double.infinity,
                       height: 52,
                       child: ElevatedButton.icon(
-                        onPressed: startInterview,
-                        icon: const Icon(Icons.arrow_forward_rounded),
-                        label: const Text(
-                          'Start Interview',
-                          style: TextStyle(
+                        onPressed: isLoading ? null : startInterview,
+                        icon: isLoading
+                            ? const SizedBox(
+                                width: 19,
+                                height: 19,
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.arrow_forward_rounded),
+                        label: Text(
+                          isLoading ? 'Generating Questions...' : 'Start Interview',
+                          style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.bold,
                           ),
@@ -268,6 +340,8 @@ Widget buildDropdown({
                         style: ElevatedButton.styleFrom(
                           backgroundColor: primary,
                           foregroundColor: Colors.white,
+                          disabledBackgroundColor: primary.withValues(alpha: 0.7),
+                          disabledForegroundColor: Colors.white,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
