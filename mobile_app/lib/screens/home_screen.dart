@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'login_screen.dart';
 import 'resume_analyzer_screen.dart';
-import 'interview_setup_screen.dart';
+import 'interview_hub_screen.dart';
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
@@ -105,7 +105,7 @@ class HomeScreen extends StatelessWidget {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => const InterviewSetupScreen(),
+        builder: (_) => const InterviewHubScreen(),
       ),
     );
   } else {
